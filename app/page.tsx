@@ -2,11 +2,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { supabase } from "../lib/supabaseClient";
 
 type AuthView = "sign_in" | "sign_up";
 
 export default function HomePage() {
+  const router = useRouter();
+
   const [authView, setAuthView] = useState<AuthView>("sign_in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -14,7 +17,7 @@ export default function HomePage() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
-  // Na mountu pokušamo dohvatiti trenutno logiranog usera
+  // Na mountu provjeravamo usera
   useEffect(() => {
     const getUser = async () => {
       const {
@@ -30,7 +33,6 @@ export default function HomePage() {
 
     getUser();
 
-    // Listener za promjene auth stanja (login/logout)
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -96,8 +98,8 @@ export default function HomePage() {
             Digitalni dnevni boravak
           </h1>
           <p className="text-sm text-slate-300">
-            Privatni hub za tvoju ekipu. Prvo ćemo te samo ulogirati, onda
-            gradimo grupe, feed i sve ostalo. 😉
+            Privatni hub za tvoju ekipu. Ulogiraj se, a onda na dashboardu
+            radiš i dijeliš ekipe, trenutke i inside fore. 😉
           </p>
         </header>
 
@@ -111,20 +113,26 @@ export default function HomePage() {
                 </p>
               </div>
 
-              <button
-                onClick={handleSignOut}
-                disabled={loading}
-                className="w-full inline-flex items-center justify-center rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-medium text-slate-50 hover:bg-slate-700 transition disabled:opacity-60"
-              >
-                {loading ? "Odjavljivanje..." : "Odjavi se"}
-              </button>
+              <div className="flex flex-col gap-2">
+                <button
+                  onClick={() => router.push("/dashboard")}
+                  className="w-full inline-flex items-center justify-center rounded-xl border border-sky-500 bg-sky-500/10 px-3 py-2 text-sm font-medium text-sky-100 hover:bg-sky-500/20 transition"
+                >
+                  Idi na dashboard 👥
+                </button>
+
+                <button
+                  onClick={handleSignOut}
+                  disabled={loading}
+                  className="w-full inline-flex items-center justify-center rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-medium text-slate-50 hover:bg-slate-700 transition disabled:opacity-60"
+                >
+                  {loading ? "Odjavljivanje..." : "Odjavi se"}
+                </button>
+              </div>
 
               <p className="text-xs text-slate-400">
-                Sljedeći korak: nakon logina pravimo ekran za kreiranje{" "}
-                <span className="font-semibold text-slate-200">
-                  ekipe / mikro-zajednice
-                </span>
-                .
+                Na dashboardu ćemo dodati: kreiranje ekipe, join preko koda i
+                kasnije feed & meme board.
               </p>
             </div>
           ) : (
@@ -209,7 +217,7 @@ export default function HomePage() {
         </section>
 
         <footer className="text-xs text-center text-slate-500">
-          Faza 1: produkcijski stack (Next.js + Supabase) je postavljen. ✅
+          Faza 2: auth radi, idemo na ekipe. ✅
         </footer>
       </div>
     </main>
