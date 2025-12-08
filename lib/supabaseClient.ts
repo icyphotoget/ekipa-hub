@@ -9,9 +9,18 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  realtime: {
+    params: { apikey: supabaseAnonKey },
+  },
+  global: {
+    realtime: {
+      // 🚀 prisili ispravni websocket endpoint
+      url: `${supabaseUrl}/realtime/v1/websocket`,
+    },
+  },
   auth: {
-    persistSession: true,      // 🔥 čuvaj session u localStorage
-    autoRefreshToken: true,    // 🔄 osvježava token u pozadini
-    detectSessionInUrl: true,  // bitno za OAuth redirect s Google-a
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
   },
 });
