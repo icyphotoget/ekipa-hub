@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { supabaseBrowser } from "../../../lib/supabaseBrowserClient";
+import { supabase } from "../../../lib/supabaseClient";
 
 type PostWithMeta = {
   id: string;
@@ -70,7 +70,7 @@ export default function GroupPage() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
-  // persona za trenutke
+  // 🔹 personality za trenutke
   const [momentPersona, setMomentPersona] = useState<Persona>("normal");
 
   // chat
@@ -78,7 +78,7 @@ export default function GroupPage() {
   const [chatInput, setChatInput] = useState("");
   const [sendingChat, setSendingChat] = useState(false);
 
-  // persona za chat
+  // 🔹 personality za chat poruke
   const [chatPersona, setChatPersona] = useState<Persona>("normal");
 
   // USER
@@ -86,7 +86,7 @@ export default function GroupPage() {
     const loadUser = async () => {
       const {
         data: { user },
-      } = await supabaseBrowser.auth.getUser();
+      } = await supabase.auth.getUser();
 
       if (!user) {
         router.push("/");
@@ -110,7 +110,7 @@ export default function GroupPage() {
     setLoading(true);
 
     // group
-    const { data: group, error: groupError } = await supabaseBrowser
+    const { data: group, error: groupError } = await supabase
       .from("groups")
       .select("id, name, invite_code")
       .eq("id", groupId)
@@ -128,7 +128,7 @@ export default function GroupPage() {
     setInviteCode(group.invite_code);
 
     // members
-    const { count: members } = await supabaseBrowser
+    const { count: members } = await supabase
       .from("group_members")
       .select("*", { count: "exact", head: true })
       .eq("group_id", groupId);
@@ -136,7 +136,7 @@ export default function GroupPage() {
     setMemberCount(members ?? 0);
 
     // posts
-    const { data: postsRaw, error: postsError } = await supabaseBrowser
+    const { data: postsRaw, error: postsError } = await supabase
       .from("posts")
       .select("id, content, status, created_at, post_approvals(user_id)")
       .eq("group_id", groupId)
@@ -164,7 +164,7 @@ export default function GroupPage() {
     }
 
     // chat
-    const { data: messagesRaw, error: messagesError } = await supabaseBrowser
+    const { data: messagesRaw, error: messagesError } = await supabase
       .from("group_messages")
       .select("id, content, sender_id, created_at")
       .eq("group_id", groupId)
@@ -184,9 +184,7 @@ export default function GroupPage() {
   useEffect(() => {
     if (!groupId) return;
 
-    console.log("🔌 SUBSCRIBE group:", groupId);
-
-    const channel = supabaseBrowser
+    const channel = supabase
       .channel(`group-messages-${groupId}`)
       .on(
         "postgres_changes",
@@ -197,23 +195,14 @@ export default function GroupPage() {
           filter: `group_id=eq.${groupId}`,
         },
         (payload) => {
-          console.log("📨 REALTIME PAYLOAD:", payload);
-
           const newMsg = payload.new as ChatMessage;
-
-          // zaštita od duplikata
-          setMessages((prev) =>
-            prev.some((m) => m.id === newMsg.id) ? prev : [...prev, newMsg]
-          );
+          setMessages((prev) => [...prev, newMsg]);
         }
       )
-      .subscribe((status) => {
-        console.log("📡 CHANNEL STATUS:", status);
-      });
+      .subscribe();
 
     return () => {
-      console.log("🔌 UNSUBSCRIBE group:", groupId);
-      supabaseBrowser.removeChannel(channel);
+      supabase.removeChannel(channel);
     };
   }, [groupId]);
 
@@ -229,7 +218,7 @@ export default function GroupPage() {
       const baseText = newPost.trim();
       const finalText = await transformWithAI(baseText, momentPersona);
 
-      const { error } = await supabaseBrowser.from("posts").insert({
+      const { error } = await supabase.from("posts").insert({
         group_id: groupId,
         author_id: userId,
         content: finalText,
@@ -261,7 +250,7 @@ export default function GroupPage() {
     try {
       const finalContent = await transformWithAI(base, chatPersona);
 
-      const { error } = await supabaseBrowser.from("group_messages").insert({
+      const { error } = await supabase.from("group_messages").insert({
         group_id: groupId,
         sender_id: userId,
         content: finalContent,
@@ -280,7 +269,7 @@ export default function GroupPage() {
     if (!userId) return;
 
     try {
-      const { error } = await supabaseBrowser.from("post_approvals").insert({
+      const { error } = await supabase.from("post_approvals").insert({
         post_id: postId,
         user_id: userId,
       });
@@ -298,7 +287,7 @@ export default function GroupPage() {
   }
 
   async function checkThresholdAndUpdate(postId: string) {
-    const { count: approvalsCount } = await supabaseBrowser
+    const { count: approvalsCount } = await supabase
       .from("post_approvals")
       .select("*", { count: "exact", head: true })
       .eq("post_id", postId);
@@ -308,7 +297,7 @@ export default function GroupPage() {
     if (memberCount === 0) return;
 
     if (votes >= threshold) {
-      await supabaseBrowser
+      await supabase
         .from("posts")
         .update({ status: "on_feed" })
         .eq("id", postId);
@@ -318,11 +307,326 @@ export default function GroupPage() {
   const timelinePosts = posts;
   const feedPosts = posts.filter((p) => p.status === "on_feed");
 
-  // ---------------- UI (tvoj postojeći JSX) ----------------
   return (
     <main className="min-h-screen bg-[#020617] text-slate-50 flex justify-center px-3 sm:px-4 py-4 sm:py-6">
-      {/* ... ostatak JSX koda bez promjena ... */}
-      {/* (kopirao sam tvoj UI, ne diram ga više ovdje da odgovor ne bude mega ogroman) */}
+      <div className="w-full max-w-5xl space-y-5 sm:space-y-6">
+        {/* HEADER */}
+        <header className="rounded-2xl border border-white/10 bg-gradient-to-r from-sky-500/15 via-purple-500/10 to-emerald-500/10 px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_20px_60px_rgba(15,23,42,0.9)]">
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.3em] text-slate-300">
+              grupa
+            </p>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">
+              {groupName ?? "Grupa"}
+            </h1>
+            {inviteCode && (
+              <p className="text-[11px] text-slate-200/90 mt-1">
+                Kod:{" "}
+                <span className="font-mono bg-slate-900/70 px-2 py-0.5 rounded-lg">
+                  {inviteCode}
+                </span>{" "}
+                · {memberCount}{" "}
+                {memberCount === 1 ? "član" : "članova"}
+              </p>
+            )}
+          </div>
+          <button
+            onClick={() => router.push("/dashboard")}
+            className="self-start sm:self-auto rounded-full bg-slate-900/80 hover:bg-slate-800 px-3.5 py-1.5 text-[11px] font-medium text-slate-100 border border-white/15 transition"
+          >
+            ← Natrag na dashboard
+          </button>
+        </header>
+
+        {/* MAIN GRID: CHAT + MOMENTI */}
+        <div className="grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-4 sm:gap-5">
+          {/* LEFT: CHAT + NEW MOMENT */}
+          <div className="space-y-4 sm:space-y-5">
+            {/* CHAT */}
+            <section className="rounded-2xl border border-white/10 bg-slate-900/90 p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-semibold">
+                    Chat kanala
+                  </h2>
+                  <p className="text-[11px] text-slate-400">
+                    Discord-style flat poruke, sad i s likom. 😈
+                  </p>
+                </div>
+                <span className="text-[11px] text-emerald-400 flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  online
+                </span>
+              </div>
+
+              {/* odabir personality za CHAT */}
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-slate-400">Chat persona:</span>
+                <select
+                  value={chatPersona}
+                  onChange={(e) =>
+                    setChatPersona(e.target.value as Persona)
+                  }
+                  className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] text-slate-100"
+                >
+                  <option value="normal">Normalno (ti)</option>
+                  <option value="drunk">Pijani lik 🍺</option>
+                  <option value="drama">Drama queen 😭</option>
+                  <option value="clown">Šaljivi idiot 🤡</option>
+                  <option value="boomerCaps">Caps-lock tata 🇭🇷</option>
+                  <option value="toxicGamer">Toxic gamer 🎮☠️</option>
+                  <option value="stoner">Stoner 🌿😶‍🌫️</option>
+                  <option value="influencer">
+                    Influencerica 💋✨
+                  </option>
+                  <option value="edgyTeen">Edgy teen 😈🖤</option>
+                  <option value="sigmaGrinder">
+                    Sigma grinder 💼😤
+                  </option>
+                </select>
+              </div>
+
+              <div className="rounded-xl bg-slate-950/90 border border-slate-800/90 overflow-hidden flex flex-col h-[320px] sm:h-[360px]">
+                <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1.5 text-[13px]">
+                  {messages.length === 0 ? (
+                    <p className="text-xs text-slate-500 mt-2">
+                      Još nema poruka. Napiši nešto prvo. 💬
+                    </p>
+                  ) : (
+                    messages.map((msg) => {
+                      const mine = msg.sender_id === userId;
+                      return (
+                        <div
+                          key={msg.id}
+                          className="flex items-baseline gap-2"
+                        >
+                          <div className="h-6 w-6 rounded-full bg-slate-800 flex items-center justify-center text-[10px] text-slate-300 shrink-0">
+                            {mine ? "TI" : "EK"}
+                          </div>
+                          <div className="flex-1 space-y-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[12px] font-medium text-slate-100">
+                                {mine ? "Ti" : "Ekipa"}
+                              </span>
+                              <span className="text-[10px] text-slate-500">
+                                {new Date(
+                                  msg.created_at
+                                ).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </span>
+                            </div>
+                            <p className="text-[13px] text-slate-100 whitespace-pre-line">
+                              {msg.content}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                <form
+                  onSubmit={handleSendMessage}
+                  className="border-t border-slate-800/80 bg-slate-950/90 px-3 py-2 flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="Napiši nešto ekipi…"
+                    className="flex-1 rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sendingChat || !chatInput.trim()}
+                    className="rounded-lg bg-sky-500/90 hover:bg-sky-400 px-3 py-2 text-[11px] font-semibold text-slate-950 transition disabled:opacity-50"
+                  >
+                    {sendingChat ? "Slanje…" : "Send"}
+                  </button>
+                </form>
+              </div>
+            </section>
+
+            {/* NEW MOMENT */}
+            <section className="rounded-2xl border border-white/10 bg-slate-900/90 p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-semibold">
+                    Baci trenutak (AI persona)
+                  </h2>
+                  <p className="text-[11px] text-slate-400">
+                    Napiši normalno, a lik će to iskriviti kako treba.
+                  </p>
+                </div>
+                <span className="text-[10px] text-sky-400 uppercase tracking-[0.18em]">
+                  persona
+                </span>
+              </div>
+
+              <form onSubmit={handleCreatePost} className="space-y-3">
+                <textarea
+                  value={newPost}
+                  onChange={(e) => setNewPost(e.target.value)}
+                  placeholder="Što se dogodilo? Novi meme, izlazak, drama…"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs text-slate-50 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 min-h-[90px]"
+                />
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <p className="text-[11px] text-slate-400">
+                      Pišeš kao:
+                    </p>
+                    <select
+                      value={momentPersona}
+                      onChange={(e) =>
+                        setMomentPersona(e.target.value as Persona)
+                      }
+                      className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] text-slate-100"
+                    >
+                      <option value="normal">Normalno (ti)</option>
+                      <option value="drunk">Pijani lik 🍺</option>
+                      <option value="drama">Drama queen 😭</option>
+                      <option value="clown">Šaljivi idiot 🤡</option>
+                      <option value="boomerCaps">
+                        Caps-lock tata 🇭🇷
+                      </option>
+                      <option value="toxicGamer">Toxic gamer 🎮☠️</option>
+                      <option value="stoner">Stoner 🌿😶‍🌫️</option>
+                      <option value="influencer">
+                        Influencerica 💋✨
+                      </option>
+                      <option value="edgyTeen">Edgy teen 😈🖤</option>
+                      <option value="sigmaGrinder">
+                        Sigma grinder 💼😤
+                      </option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={sending}
+                    className="inline-flex items-center justify-center rounded-xl bg-emerald-500/90 hover:bg-emerald-400 px-4 py-2 text-[11px] font-semibold text-slate-950 transition disabled:opacity-60"
+                  >
+                    {sending ? "Objavljujem…" : "Objavi trenutak"}
+                  </button>
+                </div>
+
+                {sendError && (
+                  <p className="text-[11px] text-red-400">{sendError}</p>
+                )}
+              </form>
+            </section>
+          </div>
+
+          {/* RIGHT: TIMELINE + FEED */}
+          <div className="space-y-4 sm:space-y-5">
+            {/* TIMELINE */}
+            <section className="rounded-2xl border border-white/10 bg-slate-900/90 p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Timeline ekipe</h2>
+                <span className="text-[10px] text-slate-400 uppercase tracking-[0.16em]">
+                  svi trenuci
+                </span>
+              </div>
+
+              {loading ? (
+                <p className="text-sm text-slate-400">Učitavanje…</p>
+              ) : timelinePosts.length === 0 ? (
+                <p className="text-sm text-slate-400">
+                  Još nema postova. Budi prvi koji će nešto baciti. 😈
+                </p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {timelinePosts.map((post) => (
+                    <li
+                      key={post.id}
+                      className="rounded-xl border border-slate-800 bg-slate-950 px-3 py-2.5 text-[13px]"
+                    >
+                      <p className="text-slate-100 whitespace-pre-line leading-snug">
+                        {post.content}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <span>
+                          {new Date(
+                            post.created_at
+                          ).toLocaleString()}
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <span>
+                            ⭐ {post.approvalsCount} glasova
+                          </span>
+                          {post.status === "on_feed" ? (
+                            <span className="text-emerald-400 font-medium">
+                              Na glavnom feedu
+                            </span>
+                          ) : post.userHasVoted ? (
+                            <span className="text-sky-400">
+                              Glasao si ✔
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleApprove(post.id)
+                              }
+                              className="text-sky-400 hover:text-sky-300 underline underline-offset-2"
+                            >
+                              Predloži za feed
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {/* FEED */}
+            <section className="rounded-2xl border border-emerald-600 bg-gradient-to-b from-emerald-950/90 to-slate-950/90 p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-emerald-100">
+                  Glavni feed ekipe ⭐
+                </h2>
+                <span className="text-[10px] text-emerald-300 uppercase tracking-[0.16em]">
+                  20%+ glasova
+                </span>
+              </div>
+
+              {feedPosts.length === 0 ? (
+                <p className="text-sm text-emerald-200/80">
+                  Kad 20% ekipe digne glasove za neki trenutak, završit će
+                  ovdje kao highlight.
+                </p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {feedPosts.map((post) => (
+                    <li
+                      key={post.id}
+                      className="rounded-xl border border-emerald-600/80 bg-emerald-900 px-3 py-2.5 text-[13px]"
+                    >
+                      <p className="text-emerald-50 whitespace-pre-line leading-snug">
+                        {post.content}
+                      </p>
+                      <div className="mt-2 flex items-center justify-between text-[11px] text-emerald-200/80">
+                        <span>
+                          Na feedu od{" "}
+                          {new Date(
+                            post.created_at
+                          ).toLocaleString()}
+                        </span>
+                        <span>⭐ {post.approvalsCount} glasova</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        </div>
+      </div>
     </main>
   );
 }
