@@ -116,11 +116,13 @@ export default function DashboardPage() {
     const invite = generateInviteCode(6); // ako već imaš ovu funkciju; inače stavi bilo koji string
 
     // 2) ubaci grupu – BEZ .select() / .single()
-    const { error: groupError } = await supabase.from("groups").insert({
-      id: groupId,
-      name,
-      invite_code: invite,
-    });
+   const { error: groupError } = await supabase.from("groups").insert({
+  id: groupId,
+  name,
+  invite_code: invite,
+  created_by: userId, // 🔥 OVO JE KLJUČNO
+});
+
 
     if (groupError) {
       console.error("group insert error", groupError);
