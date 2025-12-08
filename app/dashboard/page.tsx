@@ -5,14 +5,6 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 
-type UserGroupRow = {
-  group_id: string;
-  groups: {
-    id: string;
-    name: string;
-    invite_code: string;
-  } | null;
-};
 
 type UserGroup = {
   id: string;
@@ -74,30 +66,36 @@ export default function DashboardPage() {
   }, [userId]);
 
   async function loadGroups() {
-    setLoadingGroups(true);
+  setLoadingGroups(true);
 
-    const { data, error } = await supabase
-      .from("group_members")
-      .select("group_id, groups(id, name, invite_code)")
-      .eq("user_id", userId);
+  const { data, error } = await supabase
+    .from("group_members")
+    .select("group_id, groups(id, name, invite_code)")
+    .eq("user_id", userId);
 
-    if (error) {
-      console.error(error);
-      setGroups([]);
-      setLoadingGroups(false);
-      return;
-    }
-
-    const parsed: UserGroup[] =
-      (data as UserGroupRow[]).map((row) => ({
-        id: row.groups?.id ?? row.group_id,
-        name: row.groups?.name ?? "Neimenovana ekipa",
-        invite_code: row.groups?.invite_code ?? "",
-      })) ?? [];
-
-    setGroups(parsed);
+  if (error) {
+    console.error(error);
+    setGroups([]);
     setLoadingGroups(false);
+    return;
   }
+
+  const parsed: UserGroup[] =
+    (data ?? []).map((row: any) => {
+      // Supabase ponekad tipizira "groups" kao array
+      const g = Array.isArray(row.groups) ? row.groups[0] : row.groups;
+
+      return {
+        id: g?.id ?? row.group_id,
+        name: g?.name ?? "Neimenovana ekipa",
+        invite_code: g?.invite_code ?? "",
+      };
+    }) ?? [];
+
+  setGroups(parsed);
+  setLoadingGroups(false);
+}
+
 
   async function handleCreateGroup(e: React.FormEvent) {
     e.preventDefault();
