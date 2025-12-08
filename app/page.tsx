@@ -217,7 +217,7 @@ export default function HomePage() {
         </section>
 
         <footer className="text-xs text-center text-slate-500">
-          Faza 2: auth radi, idemo na ekipe. ✅
+          A ŠTA ŠTA JE?
         </footer>
       </div>
     </main>

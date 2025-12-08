@@ -1,0 +1,21 @@
+{
+  "name": "Rage – Ekipni dnevni boravak",
+  "short_name": "Rage",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "description": "Privatne grupe, chat i AI trenutci samo za tvoju ekipu.",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

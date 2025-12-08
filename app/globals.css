@@ -1,6 +1,10 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+/* ---------- Globalni vibe, BEZ @apply ---------- */
+
+:root {
+  color-scheme: dark;
+}
 
 html,
 body {
@@ -8,10 +12,26 @@ body {
 }
 
 body {
+  margin: 0;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
-    "Segoe UI", sans-serif;
+    "Inter", sans-serif;
+  background: radial-gradient(circle at top, #111827 0, #020617 55%);
+  color: #e5e7eb;
 }
 
-html {
-  scroll-behavior: smooth;
+/* Scrollbar malo finiji */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #4b5563 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: #4b5563;
 }
