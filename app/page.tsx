@@ -74,6 +74,32 @@ export default function HomePage() {
     }
   };
 
+  const handleGoogleLogin = async () => {
+    setAuthError(null);
+
+    try {
+      const origin =
+        typeof window !== "undefined"
+          ? window.location.origin
+          : process.env.NEXT_PUBLIC_SITE_URL;
+
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${origin}/dashboard`,
+        },
+      });
+
+      if (error) {
+        console.error("Google login error", error);
+        setAuthError(error.message ?? "Greška pri Google prijavi.");
+      }
+    } catch (err: any) {
+      console.error("Google login exception", err);
+      setAuthError(err.message ?? "Nešto je pošlo po zlu s Google loginom.");
+    }
+  };
+
   const handleSignOut = async () => {
     setLoading(true);
     try {
@@ -88,7 +114,7 @@ export default function HomePage() {
   const isLoggedIn = !!userEmail;
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4">
+    <main className="min-h-screen flex items-center justify-center px-4 bg-[#020617] text-slate-50">
       <div className="w-full max-w-md space-y-8">
         <header className="space-y-2 text-center">
           <p className="text-xs uppercase tracking-[0.2em] text-slate-400">
@@ -103,7 +129,7 @@ export default function HomePage() {
           </p>
         </header>
 
-        <section className="border border-slate-800 bg-slate-900/60 rounded-2xl p-6 space-y-6">
+        <section className="border border-slate-800 bg-slate-900/60 rounded-2xl p-6 space-y-6 shadow-[0_20px_60px_rgba(15,23,42,0.9)]">
           {isLoggedIn ? (
             <div className="space-y-4">
               <div className="space-y-1">
@@ -131,8 +157,8 @@ export default function HomePage() {
               </div>
 
               <p className="text-xs text-slate-400">
-                Na dashboardu ćemo dodati: kreiranje ekipe, join preko koda i
-                kasnije feed & meme board.
+                Na dashboardu ćeš naći ekipe, kodove za join i glavni feed
+                trenutaka.
               </p>
             </div>
           ) : (
@@ -160,6 +186,46 @@ export default function HomePage() {
                 </button>
               </div>
 
+              {/* GOOGLE LOGIN */}
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={handleGoogleLogin}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white text-slate-900 px-3 py-2 text-sm font-medium hover:bg-slate-100 transition"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 48 48"
+                    className="h-4 w-4"
+                  >
+                    <path
+                      fill="#FFC107"
+                      d="M43.6 20.5H42V20H24v8h11.3C33.6 31.9 29.3 35 24 35c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l5.7-5.7C34.6 3.1 29.6 1 24 1 11.8 1 2 10.8 2 23s9.8 22 22 22c11 0 21-8 21-22 0-1.5-.2-3-.4-4.5z"
+                    />
+                    <path
+                      fill="#FF3D00"
+                      d="M6.3 14.7l6.6 4.8C14.4 15.6 18.8 13 24 13c3.1 0 5.9 1.1 8.1 2.9l5.7-5.7C34.6 3.1 29.6 1 24 1 16.1 1 9.2 5.5 6.3 11.9 5.3 13.7 4.7 15.7 4.4 17.8l1.9 1.4z"
+                    />
+                    <path
+                      fill="#4CAF50"
+                      d="M24 45c5.2 0 10-1.9 13.7-5.1l-6.3-5.2C29.4 36.5 26.8 37 24 37c-5.2 0-9.6-3.1-11.6-7.5l-6.5 5c3 6.3 9.6 10.5 17.1 10.5z"
+                    />
+                    <path
+                      fill="#1976D2"
+                      d="M43.6 20.5H42V20H24v8h11.3C34.9 31.5 30 35 24 35c-3.1 0-5.9-1.1-8.1-2.9l-5.7 5.7C13.4 41.9 18.4 44 24 44c11 0 21-8 21-22 0-1.5-.2-3-.4-4.5z"
+                    />
+                  </svg>
+                  Nastavi s Googleom
+                </button>
+
+                <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                  <div className="h-px flex-1 bg-slate-700" />
+                  <span>ili email</span>
+                  <div className="h-px flex-1 bg-slate-700" />
+                </div>
+              </div>
+
+              {/* EMAIL / LOZINKA FORM */}
               <form onSubmit={handleAuth} className="space-y-4">
                 <div className="space-y-2 text-sm">
                   <label className="block text-slate-200" htmlFor="email">
