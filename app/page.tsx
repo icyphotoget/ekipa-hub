@@ -74,31 +74,25 @@ export default function HomePage() {
     }
   };
 
-  const handleGoogleLogin = async () => {
-    setAuthError(null);
+ const handleGoogleLogin = async () => {
+  setAuthError(null);
 
-    try {
-      const origin =
-        typeof window !== "undefined"
-          ? window.location.origin
-          : process.env.NEXT_PUBLIC_SITE_URL;
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      // NEMA options.redirectTo ovdje
+    });
 
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${origin}/dashboard`,
-        },
-      });
-
-      if (error) {
-        console.error("Google login error", error);
-        setAuthError(error.message ?? "Greška pri Google prijavi.");
-      }
-    } catch (err: any) {
-      console.error("Google login exception", err);
-      setAuthError(err.message ?? "Nešto je pošlo po zlu s Google loginom.");
+    if (error) {
+      console.error("Google login error", error);
+      setAuthError(error.message ?? "Greška pri Google prijavi.");
     }
-  };
+  } catch (err: any) {
+    console.error("Google login exception", err);
+    setAuthError(err.message ?? "Nešto je pošlo po zlu s Google loginom.");
+  }
+};
+
 
   const handleSignOut = async () => {
     setLoading(true);
