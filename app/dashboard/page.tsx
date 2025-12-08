@@ -97,50 +97,63 @@ export default function DashboardPage() {
 }
 
 
-  async function handleCreateGroup(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newGroupName.trim() || !userId) return;
+ async function handleCreateGroup(e: React.FormEvent) {
+  e.preventDefault();
+  if (!newGroupName.trim() || !userId) return;
 
-    setCreating(true);
-    setCreateError(null);
+  setCreating(true);
+  setCreateError(null);
 
-    try {
-      const inviteCode = generateInviteCode();
+  try {
+    const name = newGroupName.trim();
 
-      const { data: group, error: groupError } = await supabase
-        .from("groups")
-        .insert({
-          name: newGroupName.trim(),
-          invite_code: inviteCode,
-        })
-        .select("id, name, invite_code")
-        .single();
+    // 1) generiramo ID i invite kod na klijentu
+    const groupId =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : Math.random().toString(36).slice(2);
 
-      if (groupError || !group) {
-        console.error(groupError);
-        throw new Error(groupError?.message ?? "Greška pri kreiranju ekipe.");
-      }
+    const invite = generateInviteCode(6); // ako već imaš ovu funkciju; inače stavi bilo koji string
 
-      const { error: memberError } = await supabase
-        .from("group_members")
-        .insert({
-          group_id: group.id,
-          user_id: userId,
-        });
+    // 2) ubaci grupu – BEZ .select() / .single()
+    const { error: groupError } = await supabase.from("groups").insert({
+      id: groupId,
+      name,
+      invite_code: invite,
+    });
 
-      if (memberError) {
-        console.error(memberError);
-        throw new Error(memberError.message);
-      }
-
-      setNewGroupName("");
-      await loadGroups();
-    } catch (err: any) {
-      setCreateError(err.message ?? "Nešto je pošlo po zlu.");
-    } finally {
-      setCreating(false);
+    if (groupError) {
+      console.error("group insert error", groupError);
+      throw new Error(groupError.message ?? "Greška pri kreiranju ekipe.");
     }
+
+    // 3) dodaj usera kao člana te grupe
+    const { error: memberError } = await supabase
+      .from("group_members")
+      .insert({
+        group_id: groupId,
+        user_id: userId,
+      });
+
+    if (memberError) {
+      console.error("member insert error", memberError);
+      throw new Error(
+        memberError.message ?? "Greška pri dodavanju u ekipu."
+      );
+    }
+
+    setNewGroupName("");
+    await loadGroups(); // refresh liste ekipa
+  } catch (err: any) {
+    console.error("handleCreateGroup error", err);
+    setCreateError(
+      err?.message ?? "Nešto je pošlo po zlu pri kreiranju ekipe."
+    );
+  } finally {
+    setCreating(false);
   }
+}
+
 
   async function handleJoinGroup(e: React.FormEvent) {
     e.preventDefault();
