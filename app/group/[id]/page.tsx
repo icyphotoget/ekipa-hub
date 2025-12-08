@@ -82,22 +82,44 @@ export default function GroupPage() {
   const [chatPersona, setChatPersona] = useState<Persona>("normal");
 
   // USER
-  useEffect(() => {
-    const loadUser = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+useEffect(() => {
+  let isMounted = true;
 
-      if (!user) {
-        router.push("/");
-        return;
-      }
+  const loadUser = async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-      setUserId(user.id);
-    };
+    if (!isMounted) return;
 
-    loadUser();
-  }, [router]);
+    if (!user) {
+      router.push("/");
+      return;
+    }
+
+    setUserId(user.id);
+  };
+
+  loadUser();
+
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((_event, session) => {
+    if (!isMounted) return;
+    const id = session?.user?.id ?? null;
+    setUserId(id);
+
+    if (!id) {
+      router.push("/");
+    }
+  });
+
+  return () => {
+    isMounted = false;
+    subscription.unsubscribe();
+  };
+}, [router]);
+
 
   // LOAD DATA
   useEffect(() => {
@@ -180,31 +202,35 @@ export default function GroupPage() {
     setLoading(false);
   }
 
-  // REALTIME CHAT
-  useEffect(() => {
-    if (!groupId) return;
+ // REALTIME CHAT
+useEffect(() => {
+  // 🔑 čekamo i groupId i userId da budemo sigurni da postoji session
+  if (!groupId || !userId) return;
 
-    const channel = supabase
-      .channel(`group-messages-${groupId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "group_messages",
-          filter: `group_id=eq.${groupId}`,
-        },
-        (payload) => {
-          const newMsg = payload.new as ChatMessage;
-          setMessages((prev) => [...prev, newMsg]);
-        }
-      )
-      .subscribe();
+  const channel = supabase
+    .channel(`group-messages-${groupId}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "group_messages",
+        filter: `group_id=eq.${groupId}`,
+      },
+      (payload) => {
+        const newMsg = payload.new as ChatMessage;
+        setMessages((prev) => [...prev, newMsg]);
+      }
+    )
+    .subscribe((status) => {
+      console.log("🔌 Realtime status:", status);
+    });
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [groupId]);
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}, [groupId, userId]); // 👈 dodali userId u dependency listu
+
 
   // CREATE POST (trenutak)
   async function handleCreatePost(e: React.FormEvent) {
