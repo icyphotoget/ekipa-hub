@@ -10,12 +10,9 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   realtime: {
-    params: { apikey: supabaseAnonKey },
-  },
-  global: {
-    realtime: {
-      // 🚀 prisili ispravni websocket endpoint
-      url: `${supabaseUrl}/realtime/v1/websocket`,
+    // šaljemo anon key kao param da Realtime zna tko smo
+    params: {
+      apikey: supabaseAnonKey,
     },
   },
   auth: {
